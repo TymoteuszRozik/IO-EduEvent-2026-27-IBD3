@@ -1,0 +1,267 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: sans-serif;
+  line-height: 1.4;
+}
+
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 220px;
+  border-right: 1px solid #ccc;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.brand {
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 12px;
+}
+
+.brand-badge {
+  display: inline-block;
+  border: 1px solid #000;
+  padding: 2px 6px;
+  font-weight: bold;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.nav-btn {
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.nav-btn.active {
+  font-weight: bold;
+}
+
+.sidebar-footer {
+  border-top: 1px solid #ccc;
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #000;
+  display: inline-block;
+}
+
+.main {
+  flex: 1;
+  padding: 20px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.card {
+  border: 1px solid #ccc;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.filters-grid label,
+.stack-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+input[type="text"],
+input[type="date"],
+select {
+  padding: 6px 8px;
+  border: 1px solid #999;
+}
+
+.filter-buttons,
+.actions-cell,
+.modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stack-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn {
+  padding: 6px 12px;
+  border: 1px solid #666;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-sm {
+  padding: 4px 8px;
+}
+
+.kpi-grid,
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.kpi-card,
+.bars-list,
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bar-meta {
+  display: flex;
+  justify-content: space-between;
+}
+
+.bar-track {
+  height: 8px;
+  border: 1px solid #999;
+}
+
+.bar-fill {
+  height: 100%;
+  background: #666;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid #ccc;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.toast {
+  border: 1px solid #000;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.modal-content {
+  background: #fff;
+  border: 1px solid #000;
+  padding: 16px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.modal-actions {
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+
+input[type="password"] {
+  padding: 6px 8px;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 20px;
+}
+
+.login-brand {
+  margin-bottom: 14px;
+}
+
+.login-hint {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #ccc;
+  font-size: 0.85rem;
+}

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduEvent – Panel Administracyjny (Moduł 6)</title>
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <!-- EKRAN LOGOWANIA -->
+  <div id="login-screen" class="login-screen">
+    <div class="card login-card">
+      <div class="brand login-brand">
+        <div>
+          <h1>EduEvent</h1>
+          <p>Logowanie do Panelu Administratora</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="stack-form">
+        <label>
+          E-mail
+          <input type="text" id="login-email" required />
+        </label>
+        <label>
+          Hasło
+          <input type="password" id="login-password" required />
+        </label>
+        <div id="login-error" class="toast error hidden"></div>
+        <button type="submit" class="btn btn-primary">Zaloguj się</button>
+      </form>
+
+      <div class="login-hint">
+        <p><strong>Konta testowe:</strong></p>
+        <p>Admin: <code>admin@eduevent.pl</code> / <code>admin123</code></p>
+        <p>Organizator (brak dostępu 403): <code>anna.nowak@eduevent.pl</code> / <code>org123</code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- GŁÓWNY PANEL ADMINISTRACYJNY -->
+  <div id="app-layout" class="layout hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <div>
+          <h1>EduEvent</h1>
+          <p>Panel Administratora</p>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="reports">Raporty i statystyki</button>
+        <button class="nav-btn" data-tab="categories">Kategorie wydarzeń</button>
+        <button class="nav-btn" data-tab="users">Użytkownicy i role</button>
+        <button class="nav-btn" data-tab="events">Wydarzenia i aktywność</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span id="logged-user-email">admin@eduevent.pl</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Raporty i statystyki</h2>
+          <p class="subtitle">Zarządzanie systemem, kategoriami oraz przegląd danych zbiorczych</p>
+        </div>
+        <div class="topbar-actions">
+          <a href="/docs" target="_blank" class="btn btn-secondary">Swagger API</a>
+          <button id="btn-logout" class="btn btn-danger">Wyloguj</button>
+        </div>
+      </header>
+
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- TAB 1: RAPORTY -->
+      <section id="tab-reports" class="tab-panel active">
+        <div class="card filters-card">
+          <form id="report-filters-form" class="filters-grid">
+            <label>
+              Data od
+              <input type="date" id="filter-date-from" />
+            </label>
+            <label>
+              Data do
+              <input type="date" id="filter-date-to" />
+            </label>
+            <label>
+              Kategoria
+              <select id="filter-category">
+                <option value="">Wszystkie</option>
+              </select>
+            </label>
+            <div class="filter-buttons">
+              <button type="submit" class="btn btn-primary">Generuj raport</button>
+              <button type="button" id="btn-export-csv" class="btn btn-secondary">Eksportuj</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <span class="kpi-label">Liczba wydarzeń</span>
+            <strong class="kpi-value" id="kpi-events">0</strong>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">Liczba zapisów</span>
+            <strong class="kpi-value" id="kpi-registrations">0</strong>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">Rezygnacje</span>
+            <strong class="kpi-value" id="kpi-cancellations">0</strong>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">Frekwencja</span>
+            <strong class="kpi-value" id="kpi-attendance">0%</strong>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Popularność kategorii</h3>
+            <div id="popular-categories-list" class="bars-list"></div>
+          </div>
+          <div class="card">
+            <h3>Aktywność organizatorów</h3>
+            <div id="organizer-activity-list" class="bars-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: KATEGORIE -->
+      <section id="tab-categories" class="tab-panel">
+        <div class="card">
+          <h3>Dodaj nową kategorię</h3>
+          <form id="create-category-form" class="inline-form">
+            <input type="text" id="new-cat-name" placeholder="Nazwa kategorii (np. Hackathon)" required />
+            <input type="text" id="new-cat-desc" placeholder="Krótki opis kategorii" />
+            <button type="submit" class="btn btn-primary">Dodaj kategorię</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Lista kategorii wydarzeń</h3>
+            <label class="checkbox-label">
+              <input type="checkbox" id="only-active-categories" />
+              Tylko aktywne
+            </label>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nazwa</th>
+                <th>Opis</th>
+                <th>Status</th>
+                <th>Akcje</th>
+              </tr>
+            </thead>
+            <tbody id="categories-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: UŻYTKOWNICY -->
+      <section id="tab-users" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h3>Użytkownicy i role systemowe</h3>
+            <button id="btn-refresh-users" class="btn btn-secondary">Odśwież</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>E-mail</th>
+                <th>Aktualna rola</th>
+                <th>Zmień rolę</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 4: WYDARZENIA I AKTYWNOŚĆ -->
+      <section id="tab-events" class="tab-panel">
+        <div class="card">
+          <h3>Przegląd wydarzeń</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Tytuł</th>
+                <th>Data</th>
+                <th>Kategoria</th>
+                <th>Organizator</th>
+                <th>Zapisy</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Aktywność użytkowników</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>ID użytkownika</th>
+                <th>Email</th>
+                <th>Rola</th>
+                <th>Utworzone wydarzenia</th>
+                <th>Liczba zapisów</th>
+              </tr>
+            </thead>
+            <tbody id="activity-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- EDYCJA KATEGORII -->
+  <div id="edit-modal" class="modal hidden">
+    <div class="modal-content card">
+      <h3>Edytuj kategorię</h3>
+      <form id="edit-category-form" class="stack-form">
+        <input type="hidden" id="edit-cat-id" />
+        <label>
+          Nazwa
+          <input type="text" id="edit-cat-name" required />
+        </label>
+        <label>
+          Opis
+          <input type="text" id="edit-cat-desc" />
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="edit-cat-active" />
+          Aktywna
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancel-edit" class="btn btn-secondary">Anuluj</button>
+          <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/ui/app.js"></script>
+</body>
+</html>
