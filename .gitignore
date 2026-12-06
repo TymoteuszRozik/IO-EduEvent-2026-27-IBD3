@@ -1,6 +1,6 @@
-.venv/
+.env
 __pycache__/
 *.pyc
-.env
-dev.db
+.venv/
+.pytest_cache/
 .idea/
