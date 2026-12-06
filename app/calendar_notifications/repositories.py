@@ -3,7 +3,8 @@ from typing import List, Optional, Tuple
 from sqlalchemy import exists, func
 from sqlalchemy.orm import Session
 
-from app.calendar_notifications.models import Category, Event, Notification, Registration
+from app.events.models import Category, Event
+from app.calendar_notifications.models import Notification, Registration
 from app.calendar_notifications.schemas import CalendarFilterDTO, NotificationType
 
 

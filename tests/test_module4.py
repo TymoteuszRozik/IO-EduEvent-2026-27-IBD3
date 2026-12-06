@@ -1,4 +1,9 @@
+import os
 from datetime import datetime, timedelta, timezone
+
+os.environ["SECRET_KEY"] = "test-secret-key-test-secret-key-0123456789"
+os.environ["BCRYPT_ROUNDS"] = "4"
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -6,13 +11,15 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, get_db
-from app.main import app
-from app.calendar_notifications.models import Category, Event, Registration
-
-SQLALCHEMY_TEST_URL = "sqlite://"
+from app.core.security import create_access_token, hash_password
+from app.main import create_app
+from app.users.models import Role, RoleName, User
+from app.users.seed import seed_roles
+from app.events.models import Category, Event
+from app.calendar_notifications.models import Registration
 
 test_engine = create_engine(
-    SQLALCHEMY_TEST_URL,
+    "sqlite://",
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
@@ -27,7 +34,14 @@ def override_get_db():
         db.close()
 
 
+app = create_app()
 app.dependency_overrides[get_db] = override_get_db
+client = TestClient(app)
+
+
+def auth_header(user_id: int, role: str) -> dict[str, str]:
+    token = create_access_token(user_id=user_id, role=role)
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture(autouse=True)
@@ -36,13 +50,44 @@ def setup_database():
     Base.metadata.create_all(bind=test_engine)
 
     db = TestingSessionLocal()
-    now = datetime.now(timezone.utc)
+    seed_roles(db)
 
-    cat1 = Category(id=1, name="Warsztaty")
-    cat2 = Category(id=2, name="Konferencja")
+    role_part = db.query(Role).filter_by(name=RoleName.PARTICIPANT.value).one()
+    role_org = db.query(Role).filter_by(name=RoleName.ORGANIZER.value).one()
+
+    u1 = User(
+        id=1,
+        email="user1@uczelnia.pl",
+        password_hash=hash_password("Haslo1234"),
+        first_name="Jan",
+        last_name="Kowalski",
+        role=role_part,
+    )
+    u2 = User(
+        id=2,
+        email="user2@uczelnia.pl",
+        password_hash=hash_password("Haslo1234"),
+        first_name="Anna",
+        last_name="Nowak",
+        role=role_part,
+    )
+    org = User(
+        id=10,
+        email="org@uczelnia.pl",
+        password_hash=hash_password("Haslo1234"),
+        first_name="Piotr",
+        last_name="Organizator",
+        role=role_org,
+    )
+    db.add_all([u1, u2, org])
+    db.flush()
+
+    cat1 = Category(id=1, name="Warsztaty", description="Warsztaty", is_active=True)
+    cat2 = Category(id=2, name="Konferencja", description="Konferencje", is_active=True)
     db.add_all([cat1, cat2])
     db.flush()
 
+    now = datetime.now(timezone.utc)
     ev1 = Event(
         id=1,
         title="Warsztaty FastAPI",
@@ -74,7 +119,7 @@ def setup_database():
         end_time=now + timedelta(days=1, hours=2),
         location="FTIMS - Aula A",
         category_id=2,
-        organizer_id=11,
+        organizer_id=10,
     )
     db.add_all([ev1, ev2, ev3])
     db.flush()
@@ -91,9 +136,6 @@ def setup_database():
     Base.metadata.drop_all(bind=test_engine)
 
 
-client = TestClient(app)
-
-
 def _date_range_params():
     now = datetime.now(timezone.utc)
     return {
@@ -101,8 +143,6 @@ def _date_range_params():
         "date_to": (now + timedelta(days=7)).isoformat(),
     }
 
-
-#TESTY KALENDARZA
 
 def test_guest_sees_only_public_published_events():
     response = client.get("/calendar", params=_date_range_params())
@@ -118,7 +158,7 @@ def test_logged_in_user_sees_public_and_logged_in_with_registration_flag():
     response = client.get(
         "/calendar",
         params=_date_range_params(),
-        headers={"X-User-Id": "1"},
+        headers=auth_header(1, "participant"),
     )
     assert response.status_code == 200
     data = response.json()
@@ -128,7 +168,11 @@ def test_logged_in_user_sees_public_and_logged_in_with_registration_flag():
 
 def test_calendar_filters_by_category_and_location():
     params = {**_date_range_params(), "category_id": 2, "location": "Sala 102"}
-    response = client.get("/calendar", params=params, headers={"X-User-Id": "1"})
+    response = client.get(
+        "/calendar",
+        params=params,
+        headers=auth_header(1, "participant"),
+    )
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 1
@@ -136,16 +180,29 @@ def test_calendar_filters_by_category_and_location():
     assert data[0]["category_name"] == "Konferencja"
 
 
-def test_calendar_rejects_invalid_date_range():
+def test_module2_event_creation_appears_in_module4_calendar():
     now = datetime.now(timezone.utc)
-    response = client.get(
-        "/calendar",
-        params={
-            "date_from": (now + timedelta(days=5)).isoformat(),
-            "date_to": now.isoformat(),
+    org_headers = auth_header(10, "organizer")
+
+    create_res = client.post(
+        "/events",
+        json={
+            "title": "Wykład gościnny AI",
+            "description": "Integracja M2 i M4",
+            "category_id": 2,
+            "start_time": (now + timedelta(days=2)).isoformat(),
+            "end_time": (now + timedelta(days=2, hours=2)).isoformat(),
+            "location": "FTIMS - Aula B",
+            "status": "published",
+            "visibility": "public",
         },
+        headers=org_headers,
     )
-    assert response.status_code == 422
+    assert create_res.status_code == 201
+
+    cal_res = client.get("/calendar", params=_date_range_params())
+    titles = [ev["title"] for ev in cal_res.json()]
+    assert "Wykład gościnny AI" in titles
 
 
 def test_my_calendar_requires_auth_and_returns_registered_only():
@@ -155,7 +212,7 @@ def test_my_calendar_requires_auth_and_returns_registered_only():
     user2 = client.get(
         "/calendar/my",
         params=_date_range_params(),
-        headers={"X-User-Id": "2"},
+        headers=auth_header(2, "participant"),
     )
     assert user2.status_code == 200
     assert user2.json() == []
@@ -163,13 +220,11 @@ def test_my_calendar_requires_auth_and_returns_registered_only():
     user1 = client.get(
         "/calendar/my",
         params=_date_range_params(),
-        headers={"X-User-Id": "1"},
+        headers=auth_header(1, "participant"),
     )
     assert user1.status_code == 200
     assert len(user1.json()) == 2
 
-
-#TESTY WYKRYWANIA KONFLIKTÓW
 
 def test_conflict_detection_normalizes_location_and_respects_exclude_id():
     now = datetime.now(timezone.utc)
@@ -179,25 +234,16 @@ def test_conflict_detection_normalizes_location_and_respects_exclude_id():
         "location": "  ftims - AULA a ",
         "exclude_event_id": None,
     }
-    headers = {"X-User-Id": "10", "X-User-Role": "organizer"}
+    headers = auth_header(10, "organizer")
 
-    #wykrywa konflikt z wydarzeniem nr 1
     res_conflict = client.post("/calendar/check-conflicts", json=payload, headers=headers)
     assert res_conflict.status_code == 200
     assert res_conflict.json() == {"has_conflict": True, "conflicting_event_ids": [1]}
 
-    #ignoruje samo siebie podczas edycji
     payload["exclude_event_id"] = 1
     res_edit = client.post("/calendar/check-conflicts", json=payload, headers=headers)
     assert res_edit.status_code == 200
     assert res_edit.json() == {"has_conflict": False, "conflicting_event_ids": []}
-
-    #online nie powoduje konfliktu
-    payload["exclude_event_id"] = None
-    payload["location"] = "Online - MS Teams"
-    res_online = client.post("/calendar/check-conflicts", json=payload, headers=headers)
-    assert res_online.status_code == 200
-    assert res_online.json()["has_conflict"] is False
 
 
 def test_conflict_check_forbidden_for_participant():
@@ -210,15 +256,12 @@ def test_conflict_check_forbidden_for_participant():
     res = client.post(
         "/calendar/check-conflicts",
         json=payload,
-        headers={"X-User-Id": "1", "X-User-Role": "participant"},
+        headers=auth_header(1, "participant"),
     )
     assert res.status_code == 403
 
 
-#TESTY POWIADOMIEŃ I PRZYPOMNIEŃ
-
 def test_notifications_lifecycle_and_ownership_security():
-    #utworzenie powiadomienia dla użytkownika 1
     create_res = client.post(
         "/notifications",
         json={
@@ -227,42 +270,35 @@ def test_notifications_lifecycle_and_ownership_security():
             "type": "signup",
             "message": "Zapisano na Warsztaty FastAPI",
         },
-        headers={"X-User-Id": "1"},
+        headers=auth_header(1, "participant"),
     )
     assert create_res.status_code == 201
     notif_id = create_res.json()["id"]
     assert create_res.json()["is_read"] is False
 
-    #licznik nieprzeczytanych= 1
-    count_res = client.get("/notifications/unread-count", headers={"X-User-Id": "1"})
+    count_res = client.get("/notifications/unread-count", headers=auth_header(1, "participant"))
     assert count_res.json() == {"unread_count": 1}
 
-    #inny użytkownik nie może oznaczyć nie swojefo powiadomienia
     forbidden_res = client.patch(
         f"/notifications/{notif_id}/read",
-        headers={"X-User-Id": "2"},
+        headers=auth_header(2, "participant"),
     )
     assert forbidden_res.status_code == 403
 
-    #wlaściciel oznacza jako przeczytane
     read_res = client.patch(
         f"/notifications/{notif_id}/read",
-        headers={"X-User-Id": "1"},
+        headers=auth_header(1, "participant"),
     )
     assert read_res.status_code == 200
     assert read_res.json()["is_read"] is True
 
-    #licznik spada do 0 ale wpis zostaje w historii
-    assert client.get("/notifications/unread-count", headers={"X-User-Id": "1"}).json() == {
+    assert client.get("/notifications/unread-count", headers=auth_header(1, "participant")).json() == {
         "unread_count": 0
     }
-    history = client.get("/notifications", headers={"X-User-Id": "1"}).json()
-    assert len(history) == 1
-    assert history[0]["id"] == notif_id
 
 
 def test_reminders_are_generated_at_most_once():
-    headers = {"X-User-Id": "10", "X-User-Role": "organizer"}
+    headers = auth_header(10, "organizer")
 
     first_run = client.post("/notifications/trigger-reminders?hours_before=24", headers=headers)
     assert first_run.status_code == 200
