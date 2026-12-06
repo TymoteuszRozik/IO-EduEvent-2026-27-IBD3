@@ -293,16 +293,17 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
       body: JSON.stringify({ email, password }),
     });
     authToken = data.access_token;
-    currentUserId = data.user.id;
 
+    const me = await apiFetch("/users/me");
+    currentUserId = me.id;
 
     await apiFetch("/admin/categories?only_active=false");
 
     localStorage.setItem("eduevent_token", authToken);
-    localStorage.setItem("eduevent_email", data.user.email);
+    localStorage.setItem("eduevent_email", me.email);
     localStorage.setItem("eduevent_user_id", String(currentUserId));
 
-    setAuthenticatedUI(true, data.user.email);
+    setAuthenticatedUI(true, me.email);
     await Promise.all([loadCategories(), loadReport()]);
   } catch (err) {
     logout();
