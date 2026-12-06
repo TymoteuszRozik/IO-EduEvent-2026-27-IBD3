@@ -1,5 +1,5 @@
 from apscheduler.schedulers.background import BackgroundScheduler
-from app.core.database import SessionLocal
+from app.core.database import get_session_factory
 from app.calendar_notifications.repositories import NotificationRepository
 from app.calendar_notifications.services import NotificationService
 
@@ -9,12 +9,9 @@ class ReminderScheduler:
         self._scheduler = BackgroundScheduler()
 
     def run_periodic_check(self) -> None:
-        db = SessionLocal()
-        try:
+        with get_session_factory()() as db:
             service = NotificationService(NotificationRepository(db))
             service.generate_upcoming_reminders(hours_before=24)
-        finally:
-            db.close()
 
     def start(self) -> None:
         self._scheduler.add_job(

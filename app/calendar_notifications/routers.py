@@ -4,12 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.calendar_notifications.dependencies import (
-    DummyUser as User,
-    get_current_user,
-    get_optional_user,
-    require_organizer,
-)
+from app.users import User, get_current_user, get_optional_user, require_organizer
 from app.calendar_notifications.repositories import CalendarRepository, NotificationRepository
 from app.calendar_notifications.schemas import (
     CalendarEventDTO,
